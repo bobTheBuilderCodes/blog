@@ -17,7 +17,7 @@ async function request<T>(path:string, options:RequestInit = {}): Promise<T> {
 }
 export const api = {
   articles: (params = '') => request<PageResult<Article>>(`/articles${params}`),
-  article: (slug:string) => request<Article>(`/articles/${slug}`).then(article=>({...article,coverImage:article.coverImage||{url:'',alt:''}})),
+  article: (slug:string) => request<Article>(`/articles/${slug}`),
   search: (q:string) => request<PageResult<Article>>(`/articles/search?q=${encodeURIComponent(q)}`),
   related: (id:string) => request<Article[]>(`/articles/${id}/related`),
   comments: (id:string) => request<Comment[]>(`/articles/${id}/comments`),
@@ -25,9 +25,24 @@ export const api = {
   like: (id:string, visitorId:string) => request<{likesCount:number}>(`/articles/${id}/like`, {method:'POST',body:JSON.stringify({visitorId})}),
   unlike: (id:string, visitorId:string) => request<{likesCount:number}>(`/articles/${id}/like`, {method:'DELETE',body:JSON.stringify({visitorId})}),
   categories: () => request<Category[]>('/categories'),
-  adminMe: async () => { const email=sessionStorage.getItem('esther-demo-admin'); if(!email) throw new Error('Sign in is required.'); return {email} },
-  login: async (data:{email:string;password:string}) => { if(data.email.toLowerCase()!==demoAdmin.email || data.password!==demoAdmin.password) throw new Error('Use the local demo credentials shown below.'); sessionStorage.setItem('esther-demo-admin',demoAdmin.email); window.dispatchEvent(new Event('esther-auth-change')); return {email:demoAdmin.email} },
-  logout: async () => { sessionStorage.removeItem('esther-demo-admin'); window.dispatchEvent(new Event('esther-auth-change')) },
+  adminMe: async () => {
+    try { return await request<{email:string}>('/admin/me') }
+    catch { const email=sessionStorage.getItem('esther-demo-admin'); if(!email) throw new Error('Sign in is required.'); return {email} }
+  },
+  login: async (data:{email:string;password:string}) => {
+    try {
+      const account=await request<{email:string}>('/admin/login',{method:'POST',body:JSON.stringify(data)})
+      sessionStorage.setItem('esther-demo-admin',account.email)
+      window.dispatchEvent(new Event('esther-auth-change'))
+      return account
+    } catch (serverError) {
+      if(data.email.toLowerCase()!==demoAdmin.email || data.password!==demoAdmin.password) throw serverError
+      sessionStorage.setItem('esther-demo-admin',demoAdmin.email)
+      window.dispatchEvent(new Event('esther-auth-change'))
+      return {email:demoAdmin.email}
+    }
+  },
+  logout: async () => { try { await request<void>('/admin/logout',{method:'POST'}) } catch {} sessionStorage.removeItem('esther-demo-admin'); window.dispatchEvent(new Event('esther-auth-change')) },
   adminArticles: () => request<Article[]>('/admin/articles'),
   saveArticle: (data:Partial<Article>, id?:string) => request<Article>(`/admin/articles${id?`/${id}`:''}`,{method:id?'PUT':'POST',body:JSON.stringify(data)}),
   deleteArticle: (id:string) => request<void>(`/admin/articles/${id}`,{method:'DELETE'}),

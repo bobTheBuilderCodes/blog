@@ -95,6 +95,48 @@ const publicQuery = (query: Record<string, unknown>) => ({
     : {}),
 });
 
+const plainText = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const slugFromTitle = (title: string) =>
+  title
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 110) || "untitled-story";
+
+async function uniqueSlug(requested: string | undefined, title: string, excludeId?: string) {
+  const base = slugFromTitle(requested || title);
+  let candidate = base;
+  let suffix = 2;
+  while (await Article.exists({ slug: candidate, ...(excludeId ? { _id: { $ne: excludeId } } : {}) })) {
+    candidate = `${base}-${suffix++}`;
+  }
+  return candidate;
+}
+
+async function publicationData(input: any, excludeId?: string) {
+  const content = cleanContent(input.content);
+  const summary = plainText(content).slice(0, 500) || input.title;
+  return {
+    ...input,
+    content,
+    slug: await uniqueSlug(input.slug, input.title, excludeId),
+    excerpt: input.excerpt || summary,
+    category: input.category || "Stories",
+    author: input.author || { name: "Esther" },
+    coverImage: input.coverImage
+      ? { ...input.coverImage, alt: input.title }
+      : undefined,
+    readingTime: readingTime(content),
+  };
+}
+
 app.get("/health", (_req, res) => res.json({ ok: true }));
 app.get(
   "/sitemap.xml",
@@ -423,9 +465,7 @@ app.post(
           issues: input.error.flatten(),
         });
     const data = {
-      ...input.data,
-      content: cleanContent(input.data.content),
-      readingTime: readingTime(input.data.content),
+      ...(await publicationData(input.data)),
       publishedAt: input.data.status === "published" ? new Date() : undefined,
     };
     try {
@@ -456,11 +496,7 @@ app.put(
         });
     const prior = await Article.findById(articleId);
     if (!prior) return res.status(404).json({ message: "Article not found." });
-    const data: any = {
-      ...input.data,
-      content: cleanContent(input.data.content),
-      readingTime: readingTime(input.data.content),
-    };
+    const data: any = await publicationData(input.data, articleId);
     if (input.data.status === "published" && !prior.publishedAt)
       data.publishedAt = new Date();
     if (input.data.status === "draft") data.publishedAt = undefined;
