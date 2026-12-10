@@ -147,10 +147,9 @@ export function Login() {
     <main className="login-screen">
       <header className="login-screen__brand">
         <BrandMark />
-        <span>The writing app</span>
         <ThemeToggle />
       </header>
-      <section className="login-hero">
+      {/* <section className="login-hero">
         <p>A little space to write</p>
         <h2>
           Make room
@@ -159,8 +158,8 @@ export function Login() {
         </h2>
         <span>A home for the stories you want to share.</span>
         <i aria-hidden="true">＋</i>
-      </section>
-      <form className="login-form" onSubmit={submit}>
+      </section> */}
+      <form className="login-form" style={{marginTop: 60}} onSubmit={submit}>
         <h2>Welcome back</h2>
         <p>Sign in to start writing.</p>
         <label>
@@ -194,16 +193,10 @@ export function Login() {
             </button>
           </span>
         </label>
-        <button className="forgot" type="button">
-          Forgot password?
-        </button>
         {error && <p className="form-error">{error}</p>}
         <button className="button button--primary login-submit" type="submit">
           → &nbsp; Sign in
         </button>
-        <small>
-          New to Esther? <b>Create an account</b>
-        </small>
       </form>
     </main>
   );
