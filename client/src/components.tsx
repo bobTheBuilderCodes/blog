@@ -12,7 +12,7 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => localStorage.getItem('esther-theme') === 'dark' ? 'dark' : 'light')
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => localStorage.getItem('esther-theme') === 'light' ? 'light' : 'dark')
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#241f22' : '#fcfaf4')
