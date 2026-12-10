@@ -421,13 +421,16 @@ app.post(
         .json({
           message: "Choose a JPEG, PNG, WebP, or AVIF image under 6 MB.",
         });
-    if (!env.cloudinary.cloudName)
-      return res
-        .status(503)
-        .json({
-          message:
-            "Image uploads require Cloudinary credentials on the server.",
-        });
+    // Cloudinary is preferred in production.  The local data-URL fallback keeps
+    // the writing flow usable in demo/self-hosted installs before media storage
+    // credentials have been configured.  The existing 6 MB multer limit keeps
+    // this safely below MongoDB's document limit.
+    if (!env.cloudinary.cloudName) {
+      return res.status(201).json({
+        url: `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`,
+        alt: "",
+      });
+    }
     const result = await new Promise<any>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         { folder: "the-margin/covers", resource_type: "image" },

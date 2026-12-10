@@ -50,5 +50,14 @@ export const api = {
   adminComments: () => request<Comment[]>('/admin/comments'),
   updateComment: (id:string,status:string) => request<Comment>(`/admin/comments/${id}`,{method:'PATCH',body:JSON.stringify({status})}),
   deleteComment: (id:string) => request<void>(`/admin/comments/${id}`,{method:'DELETE'}),
-  upload: async (image:File) => { const form=new FormData(); form.append('image',image); const res=await fetch(`${base}/api/admin/uploads`,{method:'POST',credentials:'include',body:form}); const body=await res.json(); if(!res.ok)throw new Error(body.message||'Upload failed'); return body as {url:string;alt:string;width?:number;height?:number} }
+  upload: async (image:File) => {
+    const form=new FormData(); form.append('image',image)
+    let res:Response
+    try { res=await fetch(`${base}/api/admin/uploads`,{method:'POST',credentials:'include',body:form}) }
+    catch { throw new Error('The image service could not be reached. Check the API connection and try again.') }
+    const body=await res.json().catch(()=>({message:'The image service returned an invalid response.'}))
+    if(!res.ok) throw new Error(body.message||'Could not upload this image.')
+    if(!body.url) throw new Error('The image service did not return an image URL.')
+    return body as {url:string;alt:string;width?:number;height?:number}
+  }
 }

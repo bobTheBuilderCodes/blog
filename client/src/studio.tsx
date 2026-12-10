@@ -90,6 +90,7 @@ export function StudioLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const composing = /^\/studio\/articles\/(new|[^/]+\/edit)$/.test(pathname);
+  const focused = composing || pathname === "/studio/settings";
   if (!ready)
     return <main className="studio-loading">Opening your writing desk…</main>;
   if (!email) return <Login />;
@@ -99,15 +100,12 @@ export function StudioLayout() {
     navigate("/studio/login", { replace: true });
   };
   return (
-    <div className={`studio-app${composing ? " studio-app--composing" : ""}`}>
-      {!composing && (
+    <div className={`studio-app${focused ? " studio-app--focused" : ""}${composing ? " studio-app--composing" : ""}`}>
+      {!focused && (
         <header className="desk-header">
           <BrandMark />
           <div className="desk-header__actions">
             <ThemeToggle />
-            <span className="profile-orb" aria-label="Your profile">
-              E
-            </span>
             <button
               className="icon-button"
               type="button"
@@ -119,10 +117,10 @@ export function StudioLayout() {
           </div>
         </header>
       )}
-      <main className={`desk-main${composing ? " desk-main--composer" : ""}`}>
+      <main className={`desk-main${focused ? " desk-main--focused" : ""}${composing ? " desk-main--composer" : ""}`}>
         <Outlet />
       </main>
-      {!composing && <StudioNav />}
+      {!focused && <StudioNav />}
     </div>
   );
 }
@@ -418,6 +416,11 @@ export function ArticleEditor() {
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(false);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 7000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   useEffect(() => {
     if (!id) return;
     api
@@ -766,6 +769,11 @@ export function StudioSettings() {
     () => localStorage.getItem("esther-author-name") || "Esther"
   );
   const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 7000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const save = (event: FormEvent) => {
     event.preventDefault();
     localStorage.setItem("esther-author-name", name);
@@ -773,10 +781,18 @@ export function StudioSettings() {
   };
   return (
     <section className="profile-page">
+      <header className="composer-header">
+        <Link
+          to="/studio/articles"
+          className="icon-button"
+          aria-label="Back to posts"
+        >
+          <ArrowLeft />
+        </Link>
+        <h1>Profile</h1>
+        <span className="icon-button icon-button--ghost" />
+      </header>
       <div className="profile-page__hero">
-        <span className="profile-orb profile-orb--large">
-          {name.slice(0, 1)}
-        </span>
         <p className="kicker">Your writing space</p>
         <h1>{name}</h1>
         <p>A quiet place to make room for your words.</p>
